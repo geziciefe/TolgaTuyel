@@ -83,6 +83,54 @@ const acousticPerformances = [
 
 const gallery = [
   {
+    src: '/images/gallery/tolga-tuyel-photo-2026-01.jpg',
+    webp: '/images/gallery/tolga-tuyel-photo-2026-01.webp',
+    alt: 'Tolga Tüyel – galeri fotoğrafı 1',
+    width: 1066,
+    height: 1600,
+    orientation: 'portrait'
+  },
+  {
+    src: '/images/gallery/tolga-tuyel-photo-2026-02.jpg',
+    webp: '/images/gallery/tolga-tuyel-photo-2026-02.webp',
+    alt: 'Tolga Tüyel – galeri fotoğrafı 2',
+    width: 1600,
+    height: 1066,
+    orientation: 'landscape'
+  },
+  {
+    src: '/images/gallery/tolga-tuyel-photo-2026-03.jpg',
+    webp: '/images/gallery/tolga-tuyel-photo-2026-03.webp',
+    alt: 'Tolga Tüyel – galeri fotoğrafı 3',
+    width: 1600,
+    height: 1066,
+    orientation: 'landscape'
+  },
+  {
+    src: '/images/gallery/tolga-tuyel-photo-2026-04.jpg',
+    webp: '/images/gallery/tolga-tuyel-photo-2026-04.webp',
+    alt: 'Tolga Tüyel – galeri fotoğrafı 4',
+    width: 1600,
+    height: 1066,
+    orientation: 'landscape'
+  },
+  {
+    src: '/images/gallery/tolga-tuyel-photo-2026-05.jpg',
+    webp: '/images/gallery/tolga-tuyel-photo-2026-05.webp',
+    alt: 'Tolga Tüyel – galeri fotoğrafı 5',
+    width: 1600,
+    height: 1066,
+    orientation: 'landscape'
+  },
+  {
+    src: '/images/gallery/tolga-tuyel-photo-2026-06.jpg',
+    webp: '/images/gallery/tolga-tuyel-photo-2026-06.webp',
+    alt: 'Tolga Tüyel – galeri fotoğrafı 6',
+    width: 1066,
+    height: 1600,
+    orientation: 'portrait'
+  },
+  {
     src: '/images/gallery/tolga-tuyel-warm-portrait.jpg',
     webp: '/images/gallery/tolga-tuyel-warm-portrait.webp',
     alt: 'Tolga Tüyel sıcak tonlu stüdyo portresinde',
@@ -309,11 +357,12 @@ const structuredData = {
           <h2>GALERİ</h2>
         </div>
         <div class="gallery-controls" aria-label="Galeri kontrolleri">
-          <button class="gallery-prev" type="button" aria-label="Önceki fotoğraflar">←</button>
-          <button class="gallery-next" type="button" aria-label="Sonraki fotoğraflar">→</button>
+          <button class="gallery-prev" type="button" aria-label="Önceki fotoğraf">←</button>
+          <button class="gallery-toggle" type="button" aria-label="Otomatik kaydırmayı duraklat" title="Otomatik kaydırmayı duraklat">Ⅱ</button>
+          <button class="gallery-next" type="button" aria-label="Sonraki fotoğraf">→</button>
         </div>
       </div>
-      <div class="gallery-strip" tabindex="0">
+      <div class="gallery-strip" tabindex="0" role="region" aria-label="Fotoğraf galerisi, yatay kaydırılabilir">
         {gallery.map((image, index) => (
           <figure class={`gallery-item ${image.orientation} item-${index + 1}`}>
             <picture class="gallery-media">
@@ -330,6 +379,7 @@ const structuredData = {
           </figure>
         ))}
       </div>
+      <div class="gallery-progress" aria-hidden="true"><span></span></div>
     </section>
 
     <section class="about section" id="hakkinda">
@@ -374,6 +424,7 @@ const structuredData = {
   </dialog>
 
   <script>
+    import { galleryStep } from '../lib/gallery-motion.mjs';
     const root = document.documentElement;
     const jumpToPageTop = (clearHash = false) => {
       const previousScrollBehavior = root.style.scrollBehavior;
@@ -436,26 +487,84 @@ const structuredData = {
       }
     });
 
-    const strip = document.querySelector('.gallery-strip');
-    const galleryItems = strip ? Array.from(strip.querySelectorAll('.gallery-item')) : [];
-    const galleryItemLeft = (item) => {
-      if (!(strip instanceof HTMLElement) || !(item instanceof HTMLElement)) return 0;
-      return item.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
+    const strip = document.querySelector<HTMLElement>('.gallery-strip');
+    const galleryItems = strip ? Array.from(strip.querySelectorAll<HTMLElement>('.gallery-item')) : [];
+    const gallerySection = document.querySelector<HTMLElement>('.gallery');
+    const galleryToggle = document.querySelector<HTMLButtonElement>('.gallery-toggle');
+    const galleryProgress = document.querySelector<HTMLElement>('.gallery-progress span');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let galleryPaused = reducedMotion.matches;
+    let galleryVisible = false;
+    let galleryHovered = false;
+    let galleryFocused = false;
+    let galleryInteractedAt = 0;
+    let galleryDirection = 1;
+    const maxGalleryScroll = () => strip ? Math.max(0, strip.scrollWidth - strip.clientWidth) : 0;
+    const moveGallery = (direction: number, automatic = false) => {
+      if (!strip || !galleryItems.length) return;
+      const max = maxGalleryScroll();
+      const origin = galleryItems[0].offsetLeft;
+      const positions = galleryItems.map(item => item.offsetLeft - origin);
+      const step = galleryStep(positions, strip.scrollLeft, max, direction, automatic);
+      galleryDirection = step.direction;
+      if (Math.abs(step.left - strip.scrollLeft) <= 1) return;
+      strip.scrollTo({ left: step.left, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
     };
-    const moveGallery = (direction) => {
-      if (!(strip instanceof HTMLElement) || galleryItems.length === 0) return;
-      const currentLeft = strip.scrollLeft;
-      const positions = galleryItems.map(galleryItemLeft);
-      const target = direction > 0
-        ? positions.find((position) => position > currentLeft + 8) ?? positions[positions.length - 1]
-        : [...positions].reverse().find((position) => position < currentLeft - 8) ?? positions[0];
-      strip.scrollTo({
-        left: target ?? 0,
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    const syncGalleryToggle = () => {
+      if (!galleryToggle) return;
+      const label = galleryPaused ? 'Otomatik kaydırmayı başlat' : 'Otomatik kaydırmayı duraklat';
+      galleryToggle.textContent = galleryPaused ? '▶' : 'Ⅱ';
+      galleryToggle.setAttribute('aria-label', label);
+      galleryToggle.title = label;
+    };
+    const updateGalleryProgress = () => {
+      if (!strip || !galleryProgress) return;
+      const max = maxGalleryScroll();
+      galleryProgress.style.transform = `translateX(${max ? Math.max(0, Math.min(1, strip.scrollLeft / max)) * 100 * (galleryItems.length - 1) : 0}%)`;
+    };
+    if (strip && gallerySection) {
+      const manualMove = (direction: number) => {
+        galleryInteractedAt = Date.now();
+        moveGallery(direction);
+      };
+      galleryProgress?.style.setProperty('width', `${100 / galleryItems.length}%`);
+      syncGalleryToggle();
+      document.querySelector('.gallery-next')?.addEventListener('click', () => manualMove(1));
+      document.querySelector('.gallery-prev')?.addEventListener('click', () => manualMove(-1));
+      galleryToggle?.addEventListener('click', () => {
+        galleryPaused = !galleryPaused;
+        galleryInteractedAt = Date.now();
+        syncGalleryToggle();
       });
-    };
-    document.querySelector('.gallery-next')?.addEventListener('click', () => moveGallery(1));
-    document.querySelector('.gallery-prev')?.addEventListener('click', () => moveGallery(-1));
+      reducedMotion.addEventListener('change', () => {
+        galleryPaused = reducedMotion.matches;
+        syncGalleryToggle();
+      });
+      strip.addEventListener('pointerdown', () => { galleryInteractedAt = Date.now(); }, { passive: true });
+      strip.addEventListener('wheel', () => { galleryInteractedAt = Date.now(); }, { passive: true });
+      strip.addEventListener('scroll', updateGalleryProgress, { passive: true });
+      strip.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        manualMove(event.key === 'ArrowRight' ? 1 : -1);
+      });
+      gallerySection.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') galleryHovered = true; });
+      gallerySection.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') galleryHovered = false; });
+      strip.addEventListener('focusin', () => { galleryFocused = true; });
+      strip.addEventListener('focusout', () => { galleryFocused = false; });
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(entries => {
+          galleryVisible = entries.some(entry => entry.isIntersecting);
+        }, { threshold: 0.2 });
+        observer.observe(strip);
+      } else galleryVisible = true;
+      window.addEventListener('resize', updateGalleryProgress, { passive: true });
+      window.setInterval(() => {
+        if (!galleryPaused && galleryVisible && !galleryHovered && !galleryFocused && !document.hidden && Date.now() - galleryInteractedAt > 6500) {
+          moveGallery(galleryDirection, true);
+        }
+      }, 4200);
+    }
 
     const acousticStrip = document.querySelector('.acoustic-marquee');
     const acousticCards = acousticStrip ? Array.from(acousticStrip.querySelectorAll('.acoustic-card')) : [];
@@ -547,5 +656,28 @@ const structuredData = {
     @media (max-height:600px) and (min-width:761px) { .hero { min-height:620px; } }
     @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }.ticker-track { animation:none; } }
     @media (prefers-reduced-motion:reduce) { .acoustic-track { animation:none; transform:none; } }
+    /* Film şeridi: eşit yükseklik, orijinal fotoğraf oranları ve mobil dokunmatik gezinme. */
+    .gallery { --gallery-height:clamp(300px,32vw,440px); overflow:hidden; }
+    .gallery .split-heading { align-items:center; }
+    .gallery-controls { flex:none; }
+    .gallery-controls .gallery-toggle { font-size:17px; }
+    .gallery-controls button:focus-visible,.gallery-strip:focus-visible { outline:2px solid var(--ink); outline-offset:3px; }
+    .gallery-strip { position:relative; width:100%; gap:12px; padding-top:42px; padding-bottom:18px; }
+    .gallery-item.portrait { width:calc(var(--gallery-height) * 2 / 3); }
+    .gallery-item.landscape { width:calc(var(--gallery-height) * 3 / 2); }
+    .gallery-item .gallery-media { height:var(--gallery-height); aspect-ratio:auto; }
+    .gallery-media img { object-fit:contain; background:#121212; }
+    .gallery-progress { margin:7px clamp(22px,7vw,115px) 0 0; height:3px; background:rgba(13,13,13,.22); overflow:hidden; }
+    .gallery-progress span { display:block; height:100%; width:10%; background:var(--ink); transition:transform .16s linear; }
+    @media (max-width:760px) {
+      .gallery { --gallery-height:clamp(245px,76vw,340px); }
+      .gallery .split-heading { align-items:flex-start; gap:20px; }
+      .gallery-controls { align-self:flex-end; padding-right:max(22px,env(safe-area-inset-right)); gap:8px; }
+      .gallery-strip { gap:10px; padding-top:22px; padding-bottom:14px; }
+      .gallery-item.portrait { width:calc(var(--gallery-height) * 2 / 3); }
+      .gallery-item.landscape { width:min(84vw,510px); }
+      .gallery-item.landscape .gallery-media { height:auto; aspect-ratio:3/2; }
+      .gallery-progress { margin-right:max(22px,env(safe-area-inset-right)); }
+    }
   </style>
 </BaseLayout>
